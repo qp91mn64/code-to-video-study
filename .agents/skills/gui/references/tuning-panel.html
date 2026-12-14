@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>调参面板样例</title>
+<style>
+  :root{
+    --paper:#fff;
+    --ink:#000;
+    --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+    --sans:"Helvetica Neue",Arial,"Microsoft YaHei",sans-serif;
+
+    /* 以下变量由调参面板写入 */
+    --density:1;
+    --pad:32px;
+    --card-border:1px;
+    --radius:0px;
+    --title-size:24px;
+    --body-size:13px;
+    --line-height:22px;
+    --title-weight:600;
+    --gap:calc(16px * var(--density));
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink)}
+  body{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:100vh;font-family:var(--sans)}
+  body.panel-off{grid-template-columns:minmax(0,1fr)}
+  body.panel-off #panel{display:none}
+  [hidden]{display:none!important}
+  ::selection{background:#000;color:#fff}
+
+  /* ---------- 主界面（示例内容，换成真实界面） ---------- */
+  #stage{padding:48px 24px;display:flex;justify-content:center;align-items:flex-start}
+  #card{width:min(100%,600px);padding:var(--pad);border:var(--card-border) solid var(--ink);
+    border-radius:var(--radius);display:flex;flex-direction:column;gap:var(--gap)}
+  #card h1{order:1;margin:0;font-size:var(--title-size);line-height:1.25;
+    font-weight:var(--title-weight);letter-spacing:.5px}
+  #meta{order:2;display:flex;flex-wrap:wrap;gap:4px 20px;font:12px/16px var(--mono)}
+  body[data-meta="foot"] #meta{order:10}
+  #meta span{white-space:nowrap}
+  #meta .k{opacity:.55}
+  .rule{order:3;height:1px;background:transparent}
+  body[data-divider="solid"] .rule{background-color:var(--ink)}
+  body[data-divider="dash"] .rule{background-image:repeating-linear-gradient(90deg,var(--ink) 0 4px,transparent 4px 8px)}
+  body[data-divider="texture"] .rule{height:2px;background-image:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 16px)}
+  body[data-divider="none"] .rule{display:none}
+  #body{order:4;margin:0;font-size:var(--body-size);line-height:var(--line-height);letter-spacing:.2px}
+  #actions{order:5;display:flex;flex-wrap:wrap;align-items:center;gap:calc(8px * var(--density))}
+  .btn{font:var(--body-size)/1.4 var(--sans);padding:calc(6px * var(--density)) calc(14px * var(--density));
+    border:1px solid var(--ink);border-radius:var(--radius);background:var(--paper);color:var(--ink);cursor:pointer}
+  .btn.primary{background:var(--ink);color:var(--paper)}
+  .btn.primary:hover,body.is-hover .btn.primary{background:var(--paper);color:var(--ink)}
+  .chip{margin-left:auto;padding:1px 8px;border:1px solid var(--ink);font:12px/16px var(--mono)}
+  body.is-selected .chip{background:var(--ink);color:var(--paper)}
+
+  /* ---------- 调参面板（开发工具，不属于设计） ---------- */
+  #panel{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;background:var(--paper);
+    border-left:1px solid var(--ink);padding:10px;font:12px/18px var(--mono);
+    scrollbar-width:thin;scrollbar-color:#000 #fff}
+  #panel h2{margin:0;font:12px/18px var(--sans);letter-spacing:1px}
+  #panel .sub{margin:2px 0 0;line-height:16px;opacity:.62;word-break:break-all}
+  #panel a{color:inherit;text-decoration:underline}
+  .group{border-top:1px solid var(--ink);margin-top:8px;padding-top:5px}
+  .group h3{margin:0 0 2px;font:12px/16px var(--sans);letter-spacing:1px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px;margin:1px 0}
+  .row .name{white-space:nowrap}
+  .row output{min-width:40px;text-align:right;font-variant-numeric:tabular-nums;opacity:.62}
+  .rangebar{width:100%;margin:0 0 2px;accent-color:#000}
+  #panel input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:#000}
+  #panel select{max-width:180px;padding:1px 2px;border:1px solid var(--ink);border-radius:0;
+    background:var(--paper);color:var(--ink);font:12px var(--mono)}
+  #panel .params{margin:8px 0 0;border-top:1px solid var(--ink);padding-top:5px}
+  #panel .cap{margin:0 0 4px;font:12px/16px var(--sans);letter-spacing:1px}
+  #params{display:block;width:100%;height:46px;resize:none;padding:3px 4px;border:1px dashed var(--ink);
+    border-radius:0;background:var(--paper);color:var(--ink);font:11px/15px var(--mono);word-break:break-all}
+  .btns{display:grid;gap:4px;margin-top:4px}
+  .btns button{padding:2px 8px;border:1px solid var(--ink);border-radius:0;background:var(--paper);
+    color:var(--ink);font:12px/18px var(--mono);cursor:pointer}
+  .btns button:hover{background:var(--ink);color:var(--paper)}
+</style>
+</head>
+<body>
+<main id="stage">
+  <article id="card">
+    <h1>界面样例</h1>
+    <div id="meta">
+      <span id="m-author"><span class="k">作者</span> 示例</span>
+      <span id="m-date"><span class="k">日期</span> 2026-11-29</span>
+      <span id="m-tag"><span class="k">标签</span> 样例</span>
+    </div>
+    <div class="rule" role="presentation"></div>
+    <p id="body">这是一段用于比较排版的示例文字。长度接近真实内容，便于观察字号、行高、宽度与疏密的变化。换行后的第二行、第三行用来判断整段的呼吸感。</p>
+    <div id="actions">
+      <button class="btn primary" type="button">继续</button>
+      <button class="btn" type="button">返回</button>
+      <span class="chip">已选中</span>
+    </div>
+  </article>
+</main>
+
+<aside id="panel" aria-label="调参面板">
+  <h2>调参面板</h2>
+  <p class="sub">开发工具 · <a id="cleanLink" href="?clean=1">clean=1</a> 只留画面 · C 隐藏</p>
+  <div id="controls"></div>
+  <div class="params">
+    <p class="cap">当前参数（省略默认值）</p>
+    <textarea id="params" readonly spellcheck="false" placeholder="（全部为默认值）"></textarea>
+    <div class="btns">
+      <button id="copy" type="button">复制参数</button>
+      <button id="reset" type="button">全部重置</button>
+      <button id="hide" type="button">隐藏面板（C）</button>
+    </div>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const q = new URLSearchParams(location.search);
+
+// 参数表：加一个参数，只改这里和 apply()。
+const SCHEMA = [
+  { title: '内容', controls: [
+    { key: 'author', label: '信息项：作者', type: 'check', def: true },
+    { key: 'date', label: '信息项：日期', type: 'check', def: true },
+    { key: 'tag', label: '信息项：标签', type: 'check', def: false },
+  ]},
+  { title: '版面', controls: [
+    { key: 'meta', label: '信息行位置', type: 'select', def: 'under',
+      options: [['under', '标题下'], ['foot', '页脚']] },
+    { key: 'density', label: '疏密', type: 'range', def: 1, min: 0.8, max: 1.4, step: 0.1,
+      format: v => v.toFixed(1) + '×' },
+    { key: 'pad', label: '卡片内边距', type: 'range', def: 32, min: 16, max: 48, step: 4,
+      format: v => v + 'px' },
+  ]},
+  { title: '线条与形状', controls: [
+    { key: 'divider', label: '分割线', type: 'select', def: 'dash',
+      options: [['solid', '细实线'], ['dash', '细虚线'], ['texture', '点线纹理'], ['none', '不显示']] },
+    { key: 'border', label: '卡片边框', type: 'range', def: 1, min: 0, max: 3, step: 1,
+      format: v => v + 'px' },
+    { key: 'radius', label: '圆角', type: 'range', def: 0, min: 0, max: 12, step: 1,
+      format: v => v + 'px' },
+  ]},
+  { title: '字体', controls: [
+    { key: 'titleSize', label: '标题字号', type: 'range', def: 24, min: 20, max: 32, step: 1,
+      format: v => v + 'px' },
+    { key: 'bodySize', label: '正文字号', type: 'range', def: 13, min: 11, max: 16, step: 1,
+      format: v => v + 'px' },
+    { key: 'lineHeight', label: '正文行高', type: 'range', def: 22, min: 18, max: 30, step: 1,
+      format: v => v + 'px' },
+    { key: 'weight', label: '标题字重', type: 'select', def: '600',
+      options: [['400', '常规'], ['500', '中等'], ['600', '半粗'], ['700', '粗体']] },
+  ]},
+  { title: '状态', controls: [
+    { key: 'selected', label: '选中态（黑底白字）', type: 'check', def: false },
+    { key: 'hover', label: '模拟悬停主按钮', type: 'check', def: false },
+  ]},
+];
+
+const flat = SCHEMA.flatMap(g => g.controls);
+const DEFAULTS = Object.fromEntries(flat.map(c => [c.key, c.def]));
+const P = { ...DEFAULTS };
+const ui = {};
+
+const fmt = (c, v) => c.format ? c.format(v) : String(v);
+const snap = (c, n) => {
+  const v = Math.min(c.max, Math.max(c.min, n));
+  const steps = Math.round((v - c.min) / c.step);
+  return Math.round((c.min + steps * c.step) * 10000) / 10000;
+};
+
+function buildPanel() {
+  const box = $('#controls');
+  for (const g of SCHEMA) {
+    const sec = document.createElement('section');
+    sec.className = 'group';
+    const h = document.createElement('h3');
+    h.textContent = g.title;
+    sec.appendChild(h);
+
+    for (const c of g.controls) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = c.label;
+      row.appendChild(name);
+
+      if (c.type === 'check') {
+        const inp = document.createElement('input');
+        inp.type = 'checkbox';
+        inp.setAttribute('aria-label', c.label);
+        inp.addEventListener('change', () => { P[c.key] = inp.checked; commit(); });
+        row.appendChild(inp);
+        ui[c.key] = { inp, c };
+      } else if (c.type === 'select') {
+        const sel = document.createElement('select');
+        sel.setAttribute('aria-label', c.label);
+        for (const [v, label] of c.options) {
+          const o = document.createElement('option');
+          o.value = v;
+          o.textContent = label;
+          sel.appendChild(o);
+        }
+        sel.addEventListener('change', () => { P[c.key] = sel.value; commit(); });
+        row.appendChild(sel);
+        ui[c.key] = { inp: sel, c };
+      } else {
+        const out = document.createElement('output');
+        row.appendChild(out);
+        const inp = document.createElement('input');
+        inp.type = 'range';
+        inp.setAttribute('aria-label', c.label);
+        inp.className = 'rangebar';
+        inp.min = c.min;
+        inp.max = c.max;
+        inp.step = c.step;
+        inp.addEventListener('input', () => {
+          P[c.key] = parseFloat(inp.value);
+          out.value = fmt(c, P[c.key]);
+          commit();
+        });
+        sec.appendChild(row);
+        sec.appendChild(inp);
+        ui[c.key] = { inp, out, c };
+        continue;
+      }
+      sec.appendChild(row);
+    }
+    box.appendChild(sec);
+  }
+}
+
+// 参数 → 界面。项目里换成自己的渲染。
+function apply() {
+  const r = document.documentElement.style;
+  r.setProperty('--density', P.density);
+  r.setProperty('--pad', P.pad + 'px');
+  r.setProperty('--card-border', P.border + 'px');
+  r.setProperty('--radius', P.radius + 'px');
+  r.setProperty('--title-size', P.titleSize + 'px');
+  r.setProperty('--body-size', P.bodySize + 'px');
+  r.setProperty('--line-height', P.lineHeight + 'px');
+  r.setProperty('--title-weight', P.weight);
+
+  document.body.dataset.divider = P.divider;
+  document.body.dataset.meta = P.meta;
+  document.body.classList.toggle('is-selected', P.selected);
+  document.body.classList.toggle('is-hover', P.hover);
+
+  $('#m-author').hidden = !P.author;
+  $('#m-date').hidden = !P.date;
+  $('#m-tag').hidden = !P.tag;
+}
+
+function syncControls() {
+  for (const key in ui) {
+    const { inp, out, c } = ui[key];
+    if (c.type === 'check') inp.checked = P[key];
+    else inp.value = P[key];
+    if (out) out.value = fmt(c, P[key]);
+  }
+}
+
+function paramText() {
+  const parts = [];
+  for (const c of flat) {
+    const v = P[c.key];
+    if (v === c.def) continue;
+    parts.push(c.key + '=' + (c.type === 'check' ? (v ? '1' : '0') : encodeURIComponent(v)));
+  }
+  return parts.length ? '?' + parts.join('&') : '';
+}
+
+function renderParams() {
+  const qs = paramText();
+  $('#params').value = qs;
+  $('#cleanLink').href = qs ? qs + '&clean=1' : '?clean=1';
+}
+
+function commit() {
+  apply();
+  renderParams();
+  try { history.replaceState(null, '', paramText() || location.pathname); } catch (e) { /* file:// 下可能不允许 */ }
+}
+
+function loadFromUrl() {
+  for (const c of flat) {
+    const raw = q.get(c.key);
+    if (raw === null) continue;
+    if (c.type === 'check') P[c.key] = raw === '1' || raw === 'true';
+    else if (c.type === 'select') {
+      if (c.options.some(([v]) => v === raw)) P[c.key] = raw;
+    } else {
+      const n = parseFloat(raw);
+      if (Number.isFinite(n)) P[c.key] = snap(c, n);
+    }
+  }
+}
+
+function setPanel(open) {
+  document.body.classList.toggle('panel-off', !open);
+}
+
+$('#hide').addEventListener('click', () => setPanel(false));
+$('#reset').addEventListener('click', () => {
+  Object.assign(P, DEFAULTS);
+  syncControls();
+  commit();
+});
+$('#copy').addEventListener('click', async () => {
+  const text = $('#params').value;
+  const btn = $('#copy');
+  const old = btn.textContent;
+  if (!text) {
+    btn.textContent = '当前为默认值，无需复制';
+  } else {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = '已复制';
+    } catch (e) {
+      $('#params').select();
+      btn.textContent = '已选中，按 Ctrl+C';
+    }
+  }
+  setTimeout(() => { btn.textContent = old; }, 1200);
+});
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === 'c' || e.key === 'C') setPanel(document.body.classList.contains('panel-off'));
+});
+
+buildPanel();
+loadFromUrl();
+syncControls();
+apply();
+renderParams();
+if (q.get('clean') === '1') setPanel(false);
+</script>
+</body>
+</html>
